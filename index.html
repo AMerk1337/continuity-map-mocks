@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CiaB — Continuity Map Visualisation Proposals</title>
+<style>
+:root {
+  --bg: #0f1419;
+  --surface: #1a2029;
+  --surface-raised: #232d3a;
+  --border: #2d3a4a;
+  --text: #e8edf3;
+  --text-muted: #8899aa;
+  --accent-blue: #4da6ff;
+  --accent-teal: #2dd4bf;
+  --accent-pink: #ec4899;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 48px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.subtitle {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-bottom: 40px;
+  text-align: center;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+  max-width: 1000px;
+  width: 100%;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  text-decoration: none;
+  color: var(--text);
+  transition: all 0.2s;
+}
+
+.card:hover {
+  border-color: var(--accent-blue);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+}
+
+.card .badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  margin-bottom: 12px;
+}
+
+.card:nth-child(1) .badge { background: rgba(77, 166, 255, 0.15); color: var(--accent-blue); }
+.card:nth-child(2) .badge { background: rgba(45, 212, 191, 0.15); color: var(--accent-teal); }
+.card:nth-child(3) .badge { background: rgba(236, 72, 153, 0.15); color: var(--accent-pink); }
+
+.card h2 {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.card p {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.footer {
+  margin-top: 48px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+</style>
+</head>
+<body>
+
+<h1>Continuity Map — Visualisation Proposals</h1>
+<p class="subtitle">CiaB Area 4: Assets & Scope — three approaches to the service continuity map</p>
+
+<div class="cards">
+  <a class="card" href="option-A-swim-lanes.html">
+    <div class="badge">OPTION A</div>
+    <h2>Swim Lane Flow</h2>
+    <p>Vertical three-column layout. Third Parties left, Asset Nodes centre (dependency chain), Service Outcomes right. Most literal interpretation of the PRD spec. Hover third parties for live Third Risk tooltip.</p>
+  </a>
+
+  <a class="card" href="option-B-horizontal-flow.html">
+    <div class="badge">OPTION B</div>
+    <h2>Horizontal DAG</h2>
+    <p>True left-to-right flow with 5 explicit columns. Row-based: each chain gets its own row. Solid vs dashed lines for primary vs supporting. Dedicated inheritance panel below.</p>
+  </a>
+
+  <a class="card" href="option-C-network-graph.html">
+    <div class="badge">OPTION C</div>
+    <h2>Network Graph</h2>
+    <p>Force-directed topology with gravitational zones. Nodes sized by criticality, edges drawn dynamically. Toggle overlays for dependencies, inheritance, and risk heat. Best for complex topologies.</p>
+  </a>
+</div>
+
+<div class="footer">Stealth Labs — Compliance in a Box MVP — May 2026</div>
+
+</body>
+</html>

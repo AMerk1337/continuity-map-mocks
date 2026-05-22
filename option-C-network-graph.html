@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Continuity Map — Option C: Network Graph</title>
+<style>
+:root {
+  --bg: #0f1419;
+  --surface: #1a2029;
+  --surface-raised: #232d3a;
+  --border: #2d3a4a;
+  --border-accent: #3d5a80;
+  --text: #e8edf3;
+  --text-muted: #8899aa;
+  --text-dim: #5c6d7e;
+  --accent-blue: #4da6ff;
+  --accent-teal: #2dd4bf;
+  --accent-amber: #f59e0b;
+  --accent-red: #ef4444;
+  --accent-green: #22c55e;
+  --accent-purple: #a78bfa;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 32px;
+}
+
+.header {
+  margin-bottom: 24px;
+}
+
+.header h1 {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.header .subtitle {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.header .badge {
+  display: inline-block;
+  background: rgba(236, 72, 153, 0.15);
+  color: #ec4899;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+  margin-top: 8px;
+  letter-spacing: 0.5px;
+}
+
+.service-bar {
+  background: var(--surface-raised);
+  border: 1px solid var(--border-accent);
+  border-radius: 8px;
+  padding: 14px 20px;
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.service-bar .name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--accent-blue);
+}
+
+.service-bar .meta-item {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.service-bar .meta-item strong {
+  color: var(--text);
+}
+
+.graph-container {
+  position: relative;
+  width: 100%;
+  height: 680px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+/* Zone backgrounds */
+.zone {
+  position: absolute;
+  border-radius: 12px;
+  opacity: 0.6;
+  top: 16px;
+  bottom: 16px;
+}
+
+.zone-tp {
+  left: 16px;
+  width: 140px;
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.04), transparent);
+  border: 1px dashed rgba(239, 68, 68, 0.15);
+}
+
+.zone-core {
+  left: 180px;
+  right: 200px;
+  background: linear-gradient(135deg, rgba(77, 166, 255, 0.03), transparent);
+  border: 1px dashed rgba(77, 166, 255, 0.1);
+}
+
+.zone-outcome {
+  right: 16px;
+  width: 160px;
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.04), transparent);
+  border: 1px dashed rgba(34, 197, 94, 0.15);
+}
+
+.zone-label {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.zone-tp .zone-label { color: var(--accent-red); }
+.zone-core .zone-label { color: var(--accent-blue); }
+.zone-outcome .zone-label { color: var(--accent-green); }
+
+/* SVG lines layer */
+.graph-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.graph-svg line.dep-line {
+  stroke: var(--accent-blue);
+  stroke-width: 1.5;
+  opacity: 0.35;
+}
+
+.graph-svg line.inherit-line {
+  stroke: var(--accent-purple);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  opacity: 0.45;
+}
+
+/* Overlay toggles */
+.overlay-toggle {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 50;
+  display: flex;
+  gap: 8px;
+}
+
+.toggle-btn {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s;
+  user-select: none;
+}
+
+.toggle-btn:hover { border-color: var(--text-muted); }
+.toggle-btn.active {
+  border-color: var(--accent-purple);
+  color: var(--accent-purple);
+  background: rgba(167, 139, 250, 0.08);
+}
+
+/* Graph nodes */
+.g-node {
+  position: absolute;
+  z-index: 10;
+  cursor: pointer;
+  transition: transform 0.2s, z-index 0s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.g-node:hover {
+  z-index: 100;
+  transform: scale(1.08);
+}
+
+.g-node-circle {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  border: 2px solid;
+  transition: all 0.2s;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+  flex-shrink: 0;
+}
+
+.g-node:hover .g-node-circle {
+  box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+}
+
+.g-node.tp .g-node-circle {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.5);
+}
+
+.g-node.core .g-node-circle {
+  background: rgba(77, 166, 255, 0.1);
+  border-color: rgba(77, 166, 255, 0.5);
+}
+
+.g-node.core.primary .g-node-circle {
+  width: 72px;
+  height: 72px;
+  font-size: 28px;
+  border-color: rgba(77, 166, 255, 0.8);
+  box-shadow: 0 4px 20px rgba(77, 166, 255, 0.15);
+}
+
+.g-node.outcome .g-node-circle {
+  background: rgba(34, 197, 94, 0.1);
+  border-color: rgba(34, 197, 94, 0.5);
+}
+
+.g-node-label {
+  margin-top: 6px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.g-node-label .name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.g-node-label .type {
+  font-size: 9px;
+  color: var(--text-muted);
+}
+
+/* Detail panel on hover */
+.g-node-detail {
+  display: none;
+  position: absolute;
+  top: -8px;
+  left: calc(100% + 12px);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-accent);
+  border-radius: 10px;
+  padding: 14px;
+  width: 240px;
+  z-index: 200;
+  box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+  text-align: left;
+}
+
+.g-node:hover .g-node-detail {
+  display: block;
+}
+
+.g-node-detail h4 {
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 8px;
+  color: var(--text);
+}
+
+.detail-section {
+  margin-bottom: 10px;
+}
+
+.detail-section .section-title {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.detail-cell {
+  text-align: center;
+  padding: 4px;
+  background: rgba(0,0,0,0.2);
+  border-radius: 4px;
+}
+
+.detail-cell .d-label {
+  font-size: 8px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+.detail-cell .d-value {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.detail-cell .d-value.high { color: var(--accent-red); }
+.detail-cell .d-value.med { color: var(--accent-amber); }
+.detail-cell .d-value.low { color: var(--accent-green); }
+
+.detail-controls {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.detail-control-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+
+.detail-control-item .status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.detail-control-item .status-dot.pass { background: var(--accent-green); }
+.detail-control-item .status-dot.warn { background: var(--accent-amber); }
+.detail-control-item .status-dot.fail { background: var(--accent-red); }
+
+/* Third Risk panel */
+.g-node.tp .g-node-detail {
+  border-color: var(--accent-amber);
+}
+
+.third-risk-header {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--accent-amber);
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+/* Risk heatmap ring */
+.risk-ring {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: pulse 3s ease-in-out infinite;
+  top: 50%;
+  left: 50%;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.3; transform: translate(-50%, -50%) scale(1); }
+  50% { opacity: 0.6; transform: translate(-50%, -50%) scale(1.1); }
+}
+
+/* Inheritance callout */
+.inherit-callout {
+  margin-top: 16px;
+  background: var(--surface);
+  border: 1px solid rgba(167, 139, 250, 0.3);
+  border-radius: 8px;
+  padding: 14px 20px;
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.inherit-callout .ic-icon {
+  font-size: 24px;
+  opacity: 0.7;
+}
+
+.inherit-callout .ic-body h3 {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-purple);
+  margin-bottom: 4px;
+}
+
+.inherit-callout .ic-body p {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.inherit-path {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 10px;
+}
+
+.inherit-path .ip-node {
+  background: rgba(167, 139, 250, 0.1);
+  border: 1px solid rgba(167, 139, 250, 0.3);
+  padding: 2px 6px;
+  border-radius: 3px;
+  color: var(--accent-purple);
+}
+
+.inherit-path .ip-arrow { color: var(--accent-purple); opacity: 0.5; }
+
+/* Legend */
+.legend {
+  display: flex;
+  gap: 20px;
+  margin-top: 20px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.legend-circle {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid;
+}
+
+.legend-circle.tp { border-color: var(--accent-red); background: rgba(239,68,68,0.1); }
+.legend-circle.core { border-color: var(--accent-blue); background: rgba(77,166,255,0.1); }
+.legend-circle.outcome { border-color: var(--accent-green); background: rgba(34,197,94,0.1); }
+
+.legend-line-sample {
+  width: 24px;
+  height: 2px;
+}
+
+.legend-line-sample.solid { background: var(--accent-blue); }
+.legend-line-sample.dashed { border-top: 2px dashed var(--accent-purple); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Continuity Map — Service View</h1>
+  <div class="subtitle">Option C: Network Graph — force-directed layout with zone gravity, showing true topological relationships</div>
+  <div class="badge">OPTION C — NETWORK GRAPH</div>
+</div>
+
+<div class="service-bar">
+  <div class="name">Online Banking Platform</div>
+  <div class="meta-item"><strong>Service Group:</strong> Digital Channels</div>
+  <div class="meta-item"><strong>Scope:</strong> In</div>
+  <div class="meta-item"><strong>Topology:</strong> 12 nodes, 14 edges</div>
+</div>
+
+<div class="graph-container" id="graphContainer">
+  <!-- Zone backgrounds -->
+  <div class="zone zone-tp"><div class="zone-label">Third Parties</div></div>
+  <div class="zone zone-core"><div class="zone-label">Service Assets</div></div>
+  <div class="zone zone-outcome"><div class="zone-label">Outcomes</div></div>
+
+  <!-- Overlay toggles -->
+  <div class="overlay-toggle">
+    <div class="toggle-btn active" data-layer="deps">Dependencies</div>
+    <div class="toggle-btn active" data-layer="inherit">Inheritance</div>
+    <div class="toggle-btn" data-layer="heat">Risk Heat</div>
+  </div>
+
+  <!-- SVG drawn dynamically -->
+  <svg class="graph-svg" id="graphSvg"></svg>
+
+  <!-- THIRD PARTY NODES -->
+  <div class="g-node tp" id="n-okta" style="left: 55px; top: 60px;">
+    <div class="g-node-circle">🔐</div>
+    <div class="g-node-label"><div class="name">Okta</div><div class="type">IdP</div></div>
+    <div class="g-node-detail">
+      <div class="third-risk-header">Third Risk — Live Query</div>
+      <h4>Okta Inc.</h4>
+      <div class="detail-section">
+        <div class="section-title">Risk Assessment</div>
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="d-label">Risk</div><div class="d-value med">Med</div></div>
+          <div class="detail-cell"><div class="d-label">Cert</div><div class="d-value low">ISO</div></div>
+          <div class="detail-cell"><div class="d-label">Finds</div><div class="d-value med">2</div></div>
+        </div>
+      </div>
+      <div class="detail-section">
+        <div class="section-title">CIA Ratings</div>
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="d-label">C</div><div class="d-value high">5</div></div>
+          <div class="detail-cell"><div class="d-label">I</div><div class="d-value high">5</div></div>
+          <div class="detail-cell"><div class="d-label">A</div><div class="d-value high">4</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="g-node tp" id="n-aws" style="left: 55px; top: 200px;">
+    <div class="g-node-circle">☁️</div>
+    <div class="g-node-label"><div class="name">AWS</div><div class="type">Infrastructure</div></div>
+    <div class="risk-ring" style="width: 72px; height: 72px; border: 2px solid rgba(34, 197, 94, 0.4);"></div>
+    <div class="g-node-detail">
+      <div class="third-risk-header">Third Risk — Live Query</div>
+      <h4>Amazon Web Services</h4>
+      <div class="detail-section">
+        <div class="section-title">Risk Assessment</div>
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="d-label">Risk</div><div class="d-value low">Low</div></div>
+          <div class="detail-cell"><div class="d-label">Cert</div><div class="d-value low">SOC2</div></div>
+          <div class="detail-cell"><div class="d-label">Finds</div><div class="d-value low">0</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="g-node tp" id="n-paymentco" style="left: 55px; top: 360px;">
+    <div class="g-node-circle">💳</div>
+    <div class="g-node-label"><div class="name">PaymentCo</div><div class="type">Gateway</div></div>
+    <div class="risk-ring" style="width: 76px; height: 76px; border: 2px solid rgba(239, 68, 68, 0.5);"></div>
+    <div class="g-node-detail">
+      <div class="third-risk-header">Third Risk — Live Query</div>
+      <h4>PaymentCo Ltd.</h4>
+      <div class="detail-section">
+        <div class="section-title">Risk Assessment</div>
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="d-label">Risk</div><div class="d-value high">High</div></div>
+          <div class="detail-cell"><div class="d-label">Cert</div><div class="d-value med">PCI</div></div>
+          <div class="detail-cell"><div class="d-label">Finds</div><div class="d-value high">5</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="g-node tp" id="n-datadog" style="left: 55px; top: 520px;">
+    <div class="g-node-circle">📊</div>
+    <div class="g-node-label"><div class="name">Datadog</div><div class="type">Monitoring</div></div>
+    <div class="g-node-detail">
+      <div class="third-risk-header">Third Risk — Live Query</div>
+      <h4>Datadog Inc.</h4>
+      <div class="detail-section">
+        <div class="section-title">Risk Assessment</div>
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="d-label">Risk</div><div class="d-value low">Low</div></div>
+          <div class="detail-cell"><div class="d-label">Cert</div><div class="d-value low">SOC2</div></div>
+          <div class="detail-cell"><div class="d-label">Finds</div><div class="d-value low">0</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CORE ASSET NODES -->
+  <div class="g-node core" id="n-sso" style="left: 220px; top: 80px;">
+    <div class="g-node-circle">🌐</div>
+    <div class="g-node-label"><div class="name">SSO Gateway</div><div class="type">AuthN/AuthZ</div></div>
+    <div class="g-node-detail">
+      <h4>SSO Gateway</h4>
+      <div class="detail-section">
+        <div class="section-title">CIA Ratings</div>
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="d-label">C</div><div class="d-value high">5</div></div>
+          <div class="detail-cell"><div class="d-label">I</div><div class="d-value high">5</div></div>
+          <div class="detail-cell"><div class="d-label">A</div><div class="d-value high">4</div></div>
+        </div>
+      </div>
+      <div class="detail-controls">
+        <div class="section-title">Controls</div>
+        <div class="detail-control-item"><span class="status-dot pass"></span> MFA enforcement (from Okta)</div>
+        <div class="detail-control-item"><span class="status-dot pass"></span> Session timeout 15m</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="g-node core" id="n-session" style="left: 380px; top: 60px;">
+    <div class="g-node-circle">⚡</div>
+    <div class="g-node-label"><div class="name">Session Mgr</div><div class="type">Node.js</div></div>
+    <div class="g-node-detail">
+      <h4>Session Manager</h4>
+      <div class="detail-section">
+        <div class="section-title">BCM Metrics</div>
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="d-label">RTO</div><div class="d-value">15m</div></div>
+          <div class="detail-cell"><div class="d-label">RPO</div><div class="d-value">0</div></div>
+          <div class="detail-cell"><div class="d-label">MTO</div><div class="d-value">2h</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="g-node core" id="n-postgres" style="left: 260px; top: 250px;">
+    <div class="g-node-circle">🗄️</div>
+    <div class="g-node-label"><div class="name">PostgreSQL</div><div class="type">RDS Multi-AZ</div></div>
+    <div class="g-node-detail">
+      <h4>Production PostgreSQL</h4>
+      <div class="detail-section">
+        <div class="section-title">CIA Ratings</div>
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="d-label">C</div><div class="d-value high">5</div></div>
+          <div class="detail-cell"><div class="d-label">I</div><div class="d-value high">5</div></div>
+          <div class="detail-cell"><div class="d-label">A</div><div class="d-value high">4</div></div>
+        </div>
+      </div>
+      <div class="detail-section">
+        <div class="section-title">BCM Metrics</div>
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="d-label">RTO</div><div class="d-value">4h</div></div>
+          <div class="detail-cell"><div class="d-label">RPO</div><div class="d-value">1h</div></div>
+          <div class="detail-cell"><div class="d-label">MTO</div><div class="d-value">24h</div></div>
+        </div>
+      </div>
+      <div class="detail-controls">
+        <div class="section-title">Controls</div>
+        <div class="detail-control-item"><span class="status-dot pass"></span> Encryption at rest (KMS)</div>
+        <div class="detail-control-item"><span class="status-dot pass"></span> Automated backups (6h)</div>
+        <div class="detail-control-item"><span class="status-dot pass"></span> Network segmentation</div>
+        <div class="detail-control-item"><span class="status-dot warn"></span> Access review (overdue)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="g-node core primary" id="n-coreapi" style="left: 440px; top: 220px;">
+    <div class="g-node-circle">🏦</div>
+    <div class="g-node-label"><div class="name">Core Banking API</div><div class="type">Primary service</div></div>
+    <div class="g-node-detail">
+      <h4>Core Banking API</h4>
+      <div class="detail-section">
+        <div class="section-title">CIA Ratings</div>
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="d-label">C</div><div class="d-value high">5</div></div>
+          <div class="detail-cell"><div class="d-label">I</div><div class="d-value high">5</div></div>
+          <div class="detail-cell"><div class="d-label">A</div><div class="d-value high">5</div></div>
+        </div>
+      </div>
+      <div class="detail-section">
+        <div class="section-title">BCM Metrics</div>
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="d-label">RTO</div><div class="d-value">4h</div></div>
+          <div class="detail-cell"><div class="d-label">RPO</div><div class="d-value">1h</div></div>
+          <div class="detail-cell"><div class="d-label">MTO</div><div class="d-value">24h</div></div>
+        </div>
+      </div>
+      <div class="detail-controls">
+        <div class="section-title">Active Controls (8)</div>
+        <div class="detail-control-item"><span class="status-dot pass"></span> MFA enforcement (inherited)</div>
+        <div class="detail-control-item"><span class="status-dot pass"></span> Encryption at rest (inherited)</div>
+        <div class="detail-control-item"><span class="status-dot pass"></span> TLS 1.3 in transit</div>
+        <div class="detail-control-item"><span class="status-dot pass"></span> API rate limiting</div>
+        <div class="detail-control-item"><span class="status-dot warn"></span> Pen test (due)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="g-node core" id="n-adapter" style="left: 240px; top: 420px;">
+    <div class="g-node-circle">🔌</div>
+    <div class="g-node-label"><div class="name">Payment Adapter</div><div class="type">Integration</div></div>
+  </div>
+
+  <div class="g-node core" id="n-payment" style="left: 460px; top: 400px;">
+    <div class="g-node-circle">💰</div>
+    <div class="g-node-label"><div class="name">Payment Proc</div><div class="type">Spring Boot</div></div>
+    <div class="g-node-detail">
+      <h4>Payment Processor</h4>
+      <div class="detail-section">
+        <div class="section-title">CIA Ratings</div>
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="d-label">C</div><div class="d-value high">5</div></div>
+          <div class="detail-cell"><div class="d-label">I</div><div class="d-value high">5</div></div>
+          <div class="detail-cell"><div class="d-label">A</div><div class="d-value high">5</div></div>
+        </div>
+      </div>
+      <div class="detail-controls">
+        <div class="section-title">Controls</div>
+        <div class="detail-control-item"><span class="status-dot pass"></span> Encryption at rest (inherited)</div>
+        <div class="detail-control-item"><span class="status-dot pass"></span> PCI tokenization</div>
+        <div class="detail-control-item"><span class="status-dot fail"></span> Vuln scan (3 critical)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="g-node core" id="n-fraud" style="left: 440px; top: 540px;">
+    <div class="g-node-circle">🤖</div>
+    <div class="g-node-label"><div class="name">Fraud Engine</div><div class="type">Python / ML</div></div>
+    <div class="g-node-detail">
+      <h4>Fraud Engine</h4>
+      <div class="detail-section">
+        <div class="section-title">CIA Ratings</div>
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="d-label">C</div><div class="d-value high">4</div></div>
+          <div class="detail-cell"><div class="d-label">I</div><div class="d-value high">5</div></div>
+          <div class="detail-cell"><div class="d-label">A</div><div class="d-value med">3</div></div>
+        </div>
+      </div>
+      <div class="detail-section">
+        <div class="section-title">BCM Metrics</div>
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="d-label">RTO</div><div class="d-value">1h</div></div>
+          <div class="detail-cell"><div class="d-label">RPO</div><div class="d-value">5m</div></div>
+          <div class="detail-cell"><div class="d-label">MTO</div><div class="d-value">8h</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OUTCOME NODES -->
+  <div class="g-node outcome" id="n-out-auth" style="left: 640px; top: 50px;">
+    <div class="g-node-circle">🔑</div>
+    <div class="g-node-label"><div class="name">Customer Auth</div><div class="type">99.99% SLA</div></div>
+  </div>
+
+  <div class="g-node outcome" id="n-out-acct" style="left: 640px; top: 200px;">
+    <div class="g-node-circle">📋</div>
+    <div class="g-node-label"><div class="name">Account Mgmt</div><div class="type">99.9% SLA</div></div>
+  </div>
+
+  <div class="g-node outcome" id="n-out-pay" style="left: 640px; top: 370px;">
+    <div class="g-node-circle">💸</div>
+    <div class="g-node-label"><div class="name">Payments</div><div class="type">99.95% SLA</div></div>
+  </div>
+
+  <div class="g-node outcome" id="n-out-fraud" style="left: 640px; top: 530px;">
+    <div class="g-node-circle">🚨</div>
+    <div class="g-node-label"><div class="name">Fraud Alerts</div><div class="type">Real-time</div></div>
+  </div>
+</div>
+
+<!-- Inheritance callout -->
+<div class="inherit-callout">
+  <div class="ic-icon">🔗</div>
+  <div class="ic-body">
+    <h3>Horizontal Control Inheritance — AI Proposed</h3>
+    <p>Controls inherit along dependency edges. Purple dashed lines show AI-proposed horizontal inheritance. The user can override any link.</p>
+    <div class="inherit-path">
+      <span class="ip-node">AWS (KMS)</span>
+      <span class="ip-arrow">→</span>
+      <span class="ip-node">PostgreSQL</span>
+      <span class="ip-arrow">→</span>
+      <span class="ip-node">Core Banking API</span>
+      <span class="ip-arrow">→</span>
+      <span class="ip-node">Payment Processor</span>
+    </div>
+    <p style="margin-top: 4px; font-size: 10px; color: var(--text-dim);">Encryption at rest (AES-256) — scoped to AWS-hosted chain only</p>
+  </div>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-circle tp"></div> Third Party (hover for Third Risk)</div>
+  <div class="legend-item"><div class="legend-circle core"></div> Service Asset (hover for BCM + controls)</div>
+  <div class="legend-item"><div class="legend-circle outcome"></div> Service Outcome</div>
+  <div class="legend-item"><div class="legend-line-sample solid"></div> Dependency edge</div>
+  <div class="legend-item"><div class="legend-line-sample dashed"></div> Inheritance path</div>
+  <div class="legend-item">⭕ Pulsing ring = risk heatmap</div>
+</div>
+
+<script>
+const edges = [
+  // Dependencies: [fromId, toId]
+  { from: 'n-okta', to: 'n-sso', type: 'dep' },
+  { from: 'n-sso', to: 'n-session', type: 'dep' },
+  { from: 'n-session', to: 'n-coreapi', type: 'dep' },
+  { from: 'n-aws', to: 'n-postgres', type: 'dep' },
+  { from: 'n-postgres', to: 'n-coreapi', type: 'dep' },
+  { from: 'n-paymentco', to: 'n-adapter', type: 'dep' },
+  { from: 'n-adapter', to: 'n-payment', type: 'dep' },
+  { from: 'n-coreapi', to: 'n-payment', type: 'dep' },
+  { from: 'n-coreapi', to: 'n-out-auth', type: 'dep' },
+  { from: 'n-coreapi', to: 'n-out-acct', type: 'dep' },
+  { from: 'n-payment', to: 'n-out-pay', type: 'dep' },
+  { from: 'n-datadog', to: 'n-fraud', type: 'dep' },
+  { from: 'n-coreapi', to: 'n-fraud', type: 'dep' },
+  { from: 'n-fraud', to: 'n-out-fraud', type: 'dep' },
+  // Inheritance lines
+  { from: 'n-aws', to: 'n-postgres', type: 'inherit' },
+  { from: 'n-postgres', to: 'n-coreapi', type: 'inherit' },
+  { from: 'n-coreapi', to: 'n-payment', type: 'inherit' },
+];
+
+function getNodeCenter(id) {
+  const container = document.getElementById('graphContainer');
+  const node = document.getElementById(id);
+  if (!node || !container) return { x: 0, y: 0 };
+
+  const circle = node.querySelector('.g-node-circle');
+  const containerRect = container.getBoundingClientRect();
+  const circleRect = circle.getBoundingClientRect();
+
+  return {
+    x: circleRect.left - containerRect.left + circleRect.width / 2,
+    y: circleRect.top - containerRect.top + circleRect.height / 2
+  };
+}
+
+function drawEdges() {
+  const svg = document.getElementById('graphSvg');
+  const container = document.getElementById('graphContainer');
+  svg.setAttribute('width', container.offsetWidth);
+  svg.setAttribute('height', container.offsetHeight);
+  svg.innerHTML = '';
+
+  edges.forEach(edge => {
+    const from = getNodeCenter(edge.from);
+    const to = getNodeCenter(edge.to);
+
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', from.x);
+    line.setAttribute('y1', from.y);
+    line.setAttribute('x2', to.x);
+    line.setAttribute('y2', to.y);
+    line.classList.add(edge.type === 'inherit' ? 'inherit-line' : 'dep-line');
+    line.dataset.layer = edge.type === 'inherit' ? 'inherit' : 'deps';
+    svg.appendChild(line);
+  });
+}
+
+// Draw on load and resize
+window.addEventListener('load', () => { setTimeout(drawEdges, 50); });
+window.addEventListener('resize', drawEdges);
+
+// Toggle layers
+document.querySelectorAll('.toggle-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    btn.classList.toggle('active');
+    const layer = btn.dataset.layer;
+    const active = btn.classList.contains('active');
+
+    if (layer === 'deps' || layer === 'inherit') {
+      document.querySelectorAll(`line[data-layer="${layer}"]`).forEach(line => {
+        line.style.display = active ? '' : 'none';
+      });
+    }
+
+    if (layer === 'heat') {
+      document.querySelectorAll('.risk-ring').forEach(ring => {
+        ring.style.display = active ? '' : 'none';
+      });
+    }
+  });
+});
+</script>
+
+</body>
+</html>
